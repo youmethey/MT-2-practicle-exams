@@ -1,0 +1,237 @@
+
+import express from "express";
+
+const app = express();
+const PORT = 5000;
+
+// 1. Initial data: Array of objects
+let dishes = [
+  {
+    id: 1,
+    name: "Veg Burger",
+    cuisine: "Western",
+    category: "Snacks",
+    price: 90,
+    quantityAvailable: 20
+  },
+  {
+    id: 2,
+    name: "Masala Dosa",
+    cuisine: "South Indian",
+    category: "Breakfast",
+    price: 80,
+    quantityAvailable: 15
+  },
+  {
+    id: 3,
+    name: "Cold Coffee",
+    cuisine: "Cafe",
+    category: "Beverages",
+    price: 70,
+    quantityAvailable: 25
+  }
+];
+
+// 2. Required fields and validation
+const requiredFields = [
+  "id", "name", "cuisine",
+  "category", "price", "quantityAvailable"
+];
+
+const isPositiveNumber = (value) =>
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value > 0;
+
+// 3. JSON middleware
+app.use(express.json());
+
+// 4. Logging middleware
+app.use((req, res, next) => {
+  console.log(`${req.method} ${req.url}`);
+  next();
+});
+
+// ROUTE 1: Welcome page
+app.get("/", (req, res) => {
+  res.status(200).send(
+    "<h1>Welcome to the College Canteen</h1>"
+  );
+});
+
+// ROUTE 2: Canteen timings
+app.get("/timings", (req, res) => {
+  res.status(200).send(
+    "<h1>Campus Canteen</h1>" +
+    "<p>8:00 AM - 6:00 PM</p>"
+  );
+});
+
+// ROUTE 3: Get all dishes or filter by category
+app.get("/dishes", (req, res) => {
+  const { category } = req.query;
+
+  if (category) {
+    const filtered = dishes.filter(
+      (d) =>
+        d.category.toLowerCase() ===
+        category.toLowerCase()
+    );
+
+    return res.status(200).json(filtered);
+  }
+
+  res.status(200).json(dishes);
+});
+
+// ROUTE 4: Get dish by ID
+app.get("/dishes/:id", (req, res) => {
+  const dish = dishes.find(
+    (d) => d.id === Number(req.params.id)
+  );
+
+  if (!dish) {
+    return res.status(404).json({
+      message: "Dish not found"
+    });
+  }
+
+  res.status(200).json(dish);
+});
+
+// ROUTE 5: Add a new dish
+app.post("/dishes", (req, res) => {
+  const body = req.body || {};
+
+  const missing = requiredFields.some(
+    (f) =>
+      body[f] === undefined ||
+      body[f] === null ||
+      body[f] === ""
+  );
+
+  if (missing) {
+    return res.status(400).json({
+      message: "All fields are required"
+    });
+  }
+
+  if (!isPositiveNumber(body.price)) {
+    return res.status(400).json({
+      message: "Price must be a positive number"
+    });
+  }
+
+  if (dishes.some((d) => d.id === body.id)) {
+    return res.status(409).json({
+      message: "Dish with this id already exists"
+    });
+  }
+
+  const {
+    id, name, cuisine, category,
+    price, quantityAvailable
+  } = body;
+
+  const dish = {
+    id, name, cuisine, category,
+    price, quantityAvailable
+  };
+
+  dishes.push(dish);
+
+  res.status(201).json({
+    message: "Dish added successfully",
+    dish
+  });
+});
+
+// ROUTE 6: Update a dish
+app.put("/dishes/:id", (req, res) => {
+  const dish = dishes.find(
+    (d) => d.id === Number(req.params.id)
+  );
+
+  if (!dish) {
+    return res.status(404).json({
+      message: "Dish not found"
+    });
+  }
+
+  const {
+    name, cuisine, category,
+    price, quantityAvailable
+  } = req.body || {};
+
+  if (
+    price !== undefined &&
+    !isPositiveNumber(price)
+  ) {
+    return res.status(400).json({
+      message: "Price must be a positive number"
+    });
+  }
+
+  if (name !== undefined) dish.name = name;
+  if (cuisine !== undefined) dish.cuisine = cuisine;
+  if (category !== undefined) dish.category = category;
+  if (price !== undefined) dish.price = price;
+
+  if (quantityAvailable !== undefined) {
+    dish.quantityAvailable = quantityAvailable;
+  }
+
+  res.status(200).json({
+    message: `Dish ${dish.id} updated`,
+    dish
+  });
+});
+
+// ROUTE 7: Delete a dish
+app.delete("/dishes/:id", (req, res) => {
+  const index = dishes.findIndex(
+    (d) => d.id === Number(req.params.id)
+  );
+
+  if (index === -1) {
+    return res.status(404).json({
+      message: "Dish not found"
+    });
+  }
+
+  const [removed] = dishes.splice(index, 1);
+
+  res.status(200).json({
+    message: `Dish ${removed.id} deleted`
+  });
+});
+
+// Unknown route handling
+app.use((req, res) => {
+  res.status(404).json({
+    message: "Route not found"
+  });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  if (
+    err instanceof SyntaxError ||
+    err.type === "entity.parse.failed"
+  ) {
+    return res.status(400).json({
+      message: "Invalid JSON in request body"
+    });
+  }
+
+  res.status(500).json({
+    message: "Internal server error"
+  });
+});
+
+// Start server
+app.listen(PORT, () => {
+  console.log(
+    `Express Server running at http://localhost:${PORT}`
+  );
+});
